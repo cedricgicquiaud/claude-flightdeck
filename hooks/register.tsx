@@ -47,6 +47,7 @@ import {
   isAdvising,
   isLoopActive,
   kTokens,
+  agentsShown,
   lanes,
   cardsFit,
   limitLabel,
@@ -1022,7 +1023,7 @@ export const register: Register = (on, options) => {
         )
       }
       if (useLanes) {
-        const shown = cards.slice(-6)
+        const shown = agentsShown(cards, 6)
         // A lane is its glyph, a label, the bar and a clock: below 34 columns the label narrows, below
         // 36 the bar, so a 24-column pane still holds it. From 40 they are as they always were.
         const labelW = Math.min(17, Math.max(7, w - 17))
@@ -1031,7 +1032,7 @@ export const register: Register = (on, options) => {
         return (
           <Box flexDirection="column" width={w}>
             {header}
-            {cards.length > shown.length ? <Text color={C.faint}>{`+${cards.length - shown.length} earlier`}</Text> : null}
+            {cards.length > shown.length ? <Text color={C.faint}>{`+${cards.length - shown.length} more`}</Text> : null}
             {shown.map((c, i) => {
               const gm = geo[i]
               const isViewed = viewed === c.id
@@ -1261,9 +1262,9 @@ export const register: Register = (on, options) => {
             const { Svg } = $.ui.resolve(e)
             const rowH = 18
             const pxW = 520
-            const geo = lanes(cards.slice(-10), now, 100)
-            const rects = cards
-              .slice(-10)
+            const svgCards = agentsShown(cards, 10)
+            const geo = lanes(svgCards, now, 100)
+            const rects = svgCards
               .map((c, i) => {
                 const gm = geo[i]
                 const x = 150 + ((gm?.before ?? 0) / 100) * (pxW - 160)

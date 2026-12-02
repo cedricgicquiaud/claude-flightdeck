@@ -593,8 +593,19 @@ export const lanes = (cards: AgentCard[], now: number, width: number) => {
   })
 }
 
-/** The agents a panel with room for `max` draws. */
-export const agentsShown = (cards: AgentCard[], max: number): AgentCard[] => cards.slice(-max)
+/**
+ * The agents a panel with room for `max` draws: every running one first, so none hides behind agents
+ * that already finished, then the newest of the rest. They keep their spawn order, so lanes still read
+ * left to right in time.
+ */
+export const agentsShown = (cards: AgentCard[], max: number): AgentCard[] => {
+  if (cards.length <= max) return cards
+  const running = cards.filter(c => c.status === 'running').slice(-max)
+  const room = max - running.length
+  const rest = room > 0 ? cards.filter(c => c.status !== 'running').slice(-room) : []
+  const keep = new Set([...running, ...rest])
+  return cards.filter(c => keep.has(c))
+}
 
 // ---------------------------------------------------------------- layout
 
