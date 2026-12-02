@@ -593,6 +593,9 @@ export const lanes = (cards: AgentCard[], now: number, width: number) => {
   })
 }
 
+/** The agents a panel with room for `max` draws. */
+export const agentsShown = (cards: AgentCard[], max: number): AgentCard[] => cards.slice(-max)
+
 // ---------------------------------------------------------------- layout
 
 /** How many agent cards sit side by side in `width` cells, 20 each and a gap between: at least one, at most `maxCards`. More agents than that draw as swimlanes. */

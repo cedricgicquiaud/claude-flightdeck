@@ -9,6 +9,7 @@ import {
   DEFAULT_USAGE,
   COMPACT_TRIES,
   addCard,
+  agentsShown,
   cardsFit,
   cellWidth,
   piecesThatFit,
@@ -264,6 +265,19 @@ test('layout math: lanes share one axis, the log gets 4-8 rows, the legend never
   expect(receiptOf({ ...DEFAULT_TURN, costAtStart: 1, edits: 2 }, { durationMs: 1000, agentsSince: 3, costNow: 1.5, reason: 'answer' }).costDelta).toBe(0.5)
 })
 
+test('the agents shown: a running one is never left out for finished ones, and they keep their spawn order', () => {
+  const card = (id: string, status: string, spawnedAt: number) => ({ ...normalizeCard({}), id, status, spawnedAt })
+  const cards = [card('run1', 'running', 1), ...[2, 3, 4, 5, 6, 7, 8].map(n => card(`done${n}`, 'done', n))]
+  expect(agentsShown(cards, 6).map(c => c.id)).toEqual(['run1', 'done4', 'done5', 'done6', 'done7', 'done8'])
+  // When they all fit, all of them, as they are.
+  expect(agentsShown(cards.slice(0, 3), 6).map(c => c.id)).toEqual(['run1', 'done2', 'done3'])
+  // More running than room: the newest running ones, and no finished one.
+  const busy = [...[1, 2, 3, 4].map(n => card(`run${n}`, 'running', n)), card('done5', 'done', 5)]
+  expect(agentsShown(busy, 3).map(c => c.id)).toEqual(['run2', 'run3', 'run4'])
+  // Exactly as many running as room.
+  expect(agentsShown(busy, 4).map(c => c.id)).toEqual(['run1', 'run2', 'run3', 'run4'])
+})
+
 test('a request\'s speed is its time to the first piece of response, and no output rate', () => {
   expect(stepSpeed(1000, 1800)).toEqual({ ttftMs: 800 })
   expect(stepSpeed(1000, null)).toBe(null) // no response arrived
@@ -398,6 +412,23 @@ test('subagents become cards, then swimlanes past the card limit; a card expands
     expect(await lanesUi.find({ text: /4 total/ })).toBeDefined()
     expect(await lanesUi.find({ text: /━/ })).toBeDefined()
     await lanesUi.unmount()
+  }
+})
+
+// A running agent spawned before the last six hid under "+N earlier": the header said 3 running, the lanes showed one.
+test('swimlanes keep every running agent in view, however many finished after it', async ($, on) => {
+  engine(on)
+  let n = 0
+  on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: `hold${++n}` }))
+  await $.turn.start({ text: 'fan out', turnId: 'T1' })
+  for (let i = 1; i <= 7; i++) await $.agent.spawn(spawn('general-purpose', `Task ${i}`))
+  for (let i = 2; i <= 7; i++) await $.turn.complete({ answer: 'ok', durationMs: 10, isAborted: false, turnId: `H${i}`, agentId: `hold${i}`, reason: 'answer' })
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ ...pane(64), surface })
+    expect(await ui.find({ text: /1 running · 7 total/ })).toBeDefined()
+    expect(await ui.find({ key: 'card-hold1' })).toBeDefined() // the one still running
+    expect(await ui.find({ text: /\+1 more/ })).toBeDefined()
+    await ui.unmount()
   }
 })
 
